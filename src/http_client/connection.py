@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import socket
+import ssl
 
 # One entry returned by socket.getaddrinfo():
 # (address family, socket type, protocol, canonical name, socket address)
@@ -45,3 +46,37 @@ def open_connection(host: str, port: int, timeout: float = 10.0) -> socket.socke
                 sock.close()
 
     raise ConnectionFailedError(f"could not connect to {host}:{port}: {last_error}") from last_error
+
+class TLSError(Exception):
+    """The TLS handshake or a certificate check failed."""
+
+
+def make_context() -> ssl.SSLContext:
+    """A client TLS context with certificate and hostname verification on."""
+    context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    return context
+
+
+def wrap_tls(
+    sock: socket.socket, host: str, context: ssl.SSLContext | None = None
+) -> ssl.SSLSocket:
+    """Run the TLS handshake over a connected socket and verify the server.
+
+    ``host`` is used for SNI and for matching the certificate's names.
+    On failure the underlying socket is closed.
+    """
+    context = context or make_context()
+    try:
+        return context.wrap_socket(sock, server_hostname=host)
+    except ssl.SSLCertVerificationError as exc:
+        sock.close()
+        raise TLSError(
+            f"certificate verification failed for {host}: {exc.verify_message}"
+        ) from exc
+    except ssl.SSLError as exc:
+        sock.close()
+        raise TLSError(f"TLS handshake with {host} failed: {exc}") from exc
+    except OSError:
+        sock.close()
+        raise
