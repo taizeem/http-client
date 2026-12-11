@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import socket
 import ssl
+import struct
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -9,9 +10,10 @@ from contextlib import contextmanager
 import pytest
 import trustme
 
-from http_client.connection import TLSError, make_context
-from http_client.transport import ConnectionLostError, fetch_raw
 from http_client.cli import main
+from http_client.connection import make_context
+from http_client.errors import TLSError
+from http_client.transport import fetch_raw
 
 REQUEST = b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
 RESPONSE = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi"
@@ -139,11 +141,35 @@ def test_plain_http_server_fails_the_handshake() -> None:
     thread = threading.Thread(target=run, daemon=True)
     thread.start()
     try:
-        with pytest.raises((TLSError, ConnectionLostError)):
+        with pytest.raises(TLSError):
             fetch_raw("127.0.0.1", srv.getsockname()[1], REQUEST, tls=True)
     finally:
         srv.close()
         thread.join(timeout=3)
+
+
+def test_reset_during_handshake_is_a_tls_error() -> None:
+    def reset_at_once(conn: socket.socket) -> None:
+        conn.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.bind(("127.0.0.1", 0))
+    srv.listen()
+
+    def run() -> None:
+        conn, _ = srv.accept()
+        with conn:
+            reset_at_once(conn)
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    try:
+        with pytest.raises(TLSError, match="handshake"):
+            fetch_raw("127.0.0.1", srv.getsockname()[1], REQUEST, tls=True)
+    finally:
+        srv.close()
+        thread.join(timeout=3)
+
 
 def test_cli_reports_certificate_failure(ca: trustme.CA, capsys) -> None:
     with tls_serve(server_context(ca, "localhost"), reply) as port:

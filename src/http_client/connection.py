@@ -81,6 +81,9 @@ def wrap_tls(
     except ssl.SSLError as exc:
         sock.close()
         raise TLSError(f"TLS handshake with {host} failed: {exc}") from exc
-    except OSError:
+    except TimeoutError:
         sock.close()
-        raise
+        raise  # fetch_raw reports this as RequestTimeoutError
+    except OSError as exc:
+        sock.close()
+        raise TLSError(f"TLS handshake with {host} failed: {exc}") from exc
