@@ -1,21 +1,15 @@
-"""TCP connection setup: DNS resolution and connecting a socket."""
+"""TCP connection setup: DNS resolution, connecting, and TLS."""
 
 from __future__ import annotations
 
 import socket
 import ssl
 
+from http_client.errors import ConnectionFailedError, DNSResolutionError, TLSError
+
 # One entry returned by socket.getaddrinfo():
 # (address family, socket type, protocol, canonical name, socket address)
 AddrInfo = tuple[socket.AddressFamily, socket.SocketKind, int, str, tuple]
-
-
-class DNSResolutionError(Exception):
-    """The hostname could not be turned into an IP address."""
-
-
-class ConnectionFailedError(Exception):
-    """A TCP connection could not be established to any address."""
 
 
 def resolve(host: str, port: int) -> list[AddrInfo]:
@@ -24,6 +18,17 @@ def resolve(host: str, port: int) -> list[AddrInfo]:
         return socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except (socket.gaierror, UnicodeError) as exc:
         raise DNSResolutionError(f"cannot resolve host {host!r}: {exc}") from exc
+
+
+def _explain(error: OSError | None, timeout: float) -> str:
+    """Turn a connect failure into a message that says what to check."""
+    if error is None:
+        return "no usable address"
+    if isinstance(error, TimeoutError):
+        return f"timed out after {timeout:g} seconds"
+    if isinstance(error, ConnectionRefusedError):
+        return "connection refused (is a server listening on that port?)"
+    return str(error)
 
 
 def open_connection(host: str, port: int, timeout: float = 10.0) -> socket.socket:
@@ -45,10 +50,9 @@ def open_connection(host: str, port: int, timeout: float = 10.0) -> socket.socke
             if sock is not None:
                 sock.close()
 
-    raise ConnectionFailedError(f"could not connect to {host}:{port}: {last_error}") from last_error
-
-class TLSError(Exception):
-    """The TLS handshake or a certificate check failed."""
+    raise ConnectionFailedError(
+        f"could not connect to {host}:{port}: {_explain(last_error, timeout)}"
+    ) from last_error
 
 
 def make_context() -> ssl.SSLContext:

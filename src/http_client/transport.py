@@ -5,19 +5,10 @@ from __future__ import annotations
 import socket
 import ssl
 
-from http_client.connection import TLSError, open_connection, wrap_tls
-
-from http_client.connection import open_connection
+from http_client.connection import open_connection, wrap_tls
+from http_client.errors import ConnectionLostError, RequestTimeoutError, TLSError
 
 RECV_SIZE = 4096
-
-
-class RequestTimeoutError(Exception):
-    """The server did not respond within the timeout."""
-
-
-class ConnectionLostError(Exception):
-    """The connection was reset or broken while sending or receiving."""
 
 
 def receive_until_close(sock: socket.socket, recv_size: int = RECV_SIZE) -> bytes:
@@ -53,9 +44,9 @@ def fetch_raw(
                 return receive_until_close(stream)
     except TimeoutError as exc:
         raise RequestTimeoutError(
-            f"no response from {host}:{port} within {timeout} seconds"
+            f"no response from {host}:{port} within {timeout:g} seconds"
         ) from exc
-    except (ConnectionResetError, BrokenPipeError) as exc:
-        raise ConnectionLostError(f"connection to {host}:{port} was lost: {exc}") from exc
     except ssl.SSLError as exc:
         raise TLSError(f"TLS error talking to {host}:{port}: {exc}") from exc
+    except OSError as exc:
+        raise ConnectionLostError(f"connection to {host}:{port} was lost: {exc}") from exc

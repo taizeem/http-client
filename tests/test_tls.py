@@ -11,6 +11,7 @@ import trustme
 
 from http_client.connection import TLSError, make_context
 from http_client.transport import ConnectionLostError, fetch_raw
+from http_client.cli import main
 
 REQUEST = b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
 RESPONSE = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi"
@@ -143,3 +144,9 @@ def test_plain_http_server_fails_the_handshake() -> None:
     finally:
         srv.close()
         thread.join(timeout=3)
+
+def test_cli_reports_certificate_failure(ca: trustme.CA, capsys) -> None:
+    with tls_serve(server_context(ca, "localhost"), reply) as port:
+        assert main(["GET", f"https://localhost:{port}/"]) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("error: certificate verification failed for localhost")

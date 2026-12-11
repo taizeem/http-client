@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 
+from http_client.errors import InvalidRequestError
 from http_client.request import build_request
 from http_client.response import Response, parse_response
 from http_client.transport import fetch_raw
@@ -25,14 +26,17 @@ def fetch(
     are sent, which lets the CLI show them even if the request then fails.
     """
     target = parse_url(url)
-    request = build_request(
-        method,
-        target.host,
-        target.target,
-        port=target.host_header_port,
-        headers=headers,
-        body=body,
-    )
+    try:
+        request = build_request(
+            method,
+            target.host,
+            target.target,
+            port=target.host_header_port,
+            headers=headers,
+            body=body,
+        )
+    except ValueError as exc:  # includes UnicodeEncodeError
+        raise InvalidRequestError(f"invalid request: {exc}") from exc
     if on_request is not None:
         on_request(request)
     raw = fetch_raw(target.host, target.port, request, timeout, tls=target.tls)

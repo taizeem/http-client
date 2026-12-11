@@ -1,33 +1,9 @@
-"""Command-line interface: ``python -m http_client METHOD URL``."""
-
-from __future__ import annotations
-
 import argparse
 import sys
 
 from http_client.client import fetch
-from http_client.connection import ConnectionFailedError, DNSResolutionError, TLSError
-from http_client.response import (
-    IncompleteResponseError,
-    MalformedResponseError,
-    Response,
-    UnsupportedEncodingError,
-)
-from http_client.transport import ConnectionLostError, RequestTimeoutError
-
-# Failures we expect and report as one-line messages. ValueError covers bad
-# URLs and rejected headers. Phase 9 will refine this list.
-EXPECTED_ERRORS = (
-    ValueError,
-    DNSResolutionError,
-    ConnectionFailedError,
-    ConnectionLostError,
-    RequestTimeoutError,
-    TLSError,
-    MalformedResponseError,
-    IncompleteResponseError,
-    UnsupportedEncodingError,
-)
+from http_client.errors import HTTPClientError
+from http_client.response import Response
 
 
 def _header(text: str) -> tuple[str, str]:
@@ -112,9 +88,12 @@ def main(argv: list[str] | None = None) -> int:
             timeout=args.timeout,
             on_request=_show_request if args.verbose else None,
         )
-    except EXPECTED_ERRORS as exc:
+    except HTTPClientError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        print("interrupted", file=sys.stderr)
+        return 130
 
     if args.verbose:
         for line in _head_lines(response):
