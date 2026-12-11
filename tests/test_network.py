@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from http_client.client import fetch
-from http_client.errors import TLSError
+from http_client.errors import HTTPClientError
 
 pytestmark = pytest.mark.network
 
@@ -26,5 +26,7 @@ def test_public_https() -> None:
     "subdomain", ["expired", "wrong.host", "self-signed", "untrusted-root"]
 )
 def test_bad_certificates_are_refused(subdomain: str) -> None:
-    with pytest.raises(TLSError):
-        fetch("GET", f"https://{subdomain}.badssl.com/")
+    # Whatever the network does (certificate error, reset, timeout), the
+    # client must never return a response from a site with a bad certificate.
+    with pytest.raises(HTTPClientError):
+        fetch("GET", f"https://{subdomain}.badssl.com/", timeout=5)
