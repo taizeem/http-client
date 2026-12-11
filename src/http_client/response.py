@@ -105,7 +105,12 @@ def _content_length(headers: list[tuple[str, str]]) -> int | None:
     (value,) = values
     if not (value.isascii() and value.isdigit()):
         raise MalformedResponseError(f"invalid Content-Length: {value!r}")
-    return int(value)
+    try:
+        return int(value)
+    except ValueError:  # more digits than int() is willing to convert
+        raise MalformedResponseError(
+            f"Content-Length has an absurd number of digits ({len(value)})"
+        ) from None
 
 
 def parse_response(raw: bytes, *, head_request: bool = False) -> Response:

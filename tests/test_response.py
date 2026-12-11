@@ -191,3 +191,9 @@ def test_obsolete_line_folding_raises() -> None:
 def test_binary_body_is_preserved() -> None:
     body = bytes(range(256))
     assert parse_response(raw("HTTP/1.1 200 OK\nContent-Length: 256", body)).body == body
+
+def test_absurdly_long_content_length_raises() -> None:
+    # int() refuses digit strings longer than 4300 characters (ValueError).
+    head = "HTTP/1.1 200 OK\nContent-Length: " + "9" * 5000
+    with pytest.raises(MalformedResponseError):
+        parse_response(raw(head, b"hello"))
