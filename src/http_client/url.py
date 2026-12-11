@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from urllib.parse import quote, urlsplit
 
+from http_client.errors import InvalidURLError
+
 DEFAULT_PORTS = {"http": 80, "https": 443}
 
 # Characters left as-is when percent-encoding. "%" is included so existing
@@ -13,8 +15,7 @@ _PATH_SAFE = "/:@!$&'()*+,;=%"
 _QUERY_SAFE = _PATH_SAFE + "?"
 
 
-class InvalidURLError(ValueError):
-    """The URL cannot be used to make a request."""
+
 
 
 @dataclass(frozen=True)
