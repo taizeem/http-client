@@ -21,3 +21,5 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["network: needs internet access (run with: pytest -m network)"]
+addopts = "-m 'not network'"
