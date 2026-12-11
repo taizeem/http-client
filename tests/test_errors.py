@@ -133,7 +133,7 @@ def test_bad_header_value_is_an_invalid_request(value: str) -> None:
 
 
 def test_garbage_status_line_is_malformed(serve_bytes: ServeBytes) -> None:
-    with pytest.raises(MalformedResponseError, match="status line"):
+    with pytest.raises(MalformedResponseError, match="HTTP version"):
         get(serve_bytes(b"this is not http\r\n\r\n"))
 
 
