@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-from http_client.url import InvalidURLError, ParsedURL, parse_url
+from http_client.errors import InvalidURLError
+from http_client.url import ParsedURL, parse_url
 
 
 def test_http_defaults() -> None:
