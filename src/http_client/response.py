@@ -5,19 +5,15 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from http_client.errors import (
+    IncompleteResponseError,
+    MalformedResponseError,
+    UnsupportedEncodingError,
+)
+
 _HEX_DIGITS = re.compile(rb"[0-9a-fA-F]+")
 
 
-class MalformedResponseError(Exception):
-    """The response violates the HTTP/1.1 message format."""
-
-
-class IncompleteResponseError(Exception):
-    """The response ended before the message was complete."""
-
-
-class UnsupportedEncodingError(Exception):
-    """The response uses a transfer encoding we do not implement."""
 
 
 @dataclass(frozen=True)
